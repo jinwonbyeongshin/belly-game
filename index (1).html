@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Belly Beat Timing Game</title>
+    <style>
+        :root {
+            --bg-color: #1a1a1a;
+            --bar-bg: #2d2d2d;
+            --target-color: rgba(76, 175, 80, 0.4);
+            --target-border: #4caf50;
+            --cursor-color: #ffffff;
+            --text-color: #ffffff;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            touch-action: none;
+            background: radial-gradient(circle at center, #2a2a2a 0%, #111 100%);
+        }
+
+        #mode-selector {
+            position: absolute;
+            top: 30px;
+            left: 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #4caf50;
+            z-index: 100;
+        }
+
+        #mode-selector label {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        #mode-selector input {
+            cursor: pointer;
+            width: 20px;
+            height: 20px;
+            accent-color: #4caf50;
+        }
+
+        #lives-container {
+            position: absolute;
+            top: 30px;
+            right: 40px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #ff5252;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+            z-index: 100;
+            letter-spacing: 1px;
+        }
+
+        #score-container {
+            margin-bottom: 50px;
+            text-align: center;
+        }
+
+        #score-board {
+            font-size: 5rem;
+            font-weight: 900;
+            line-height: 1;
+            letter-spacing: -2px;
+            text-shadow: 0 8px 16px rgba(0, 0, 0, 0.6);
+            transition: color 0.2s ease;
+        }
+
+        #score-label {
+            font-size: 1rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        #timing-container {
+            position: relative;
+            width: 85%;
+            max-width: 700px;
+            height: 48px;
+            background-color: var(--bar-bg);
+            border-radius: 24px;
+            box-shadow: inset 0 6px 10px rgba(0, 0, 0, 0.4), 0 0 0 2px rgba(255, 255, 255, 0.05);
+            margin-bottom: 70px;
+            overflow: hidden;
+            z-index: 50;
+        }
+
+        #target-area {
+            position: absolute;
+            left: 40%;
+            width: 20%;
+            height: 100%;
+            background-color: var(--target-color);
+            border-left: 3px solid var(--target-border);
+            border-right: 3px solid var(--target-border);
+            box-sizing: border-box;
+            box-shadow: 0 0 20px rgba(76, 175, 80, 0.2);
+            will-change: left;
+        }
+
+        #cursor {
+            position: absolute;
+            top: 0;
+            left: 0%;
+            width: 8px;
+            height: 100%;
+            background-color: var(--cursor-color);
+            border-radius: 4px;
+            transform: translateX(-50%) scaleY(1.3);
+            box-shadow: 0 0 15px var(--cursor-color), 0 0 5px var(--cursor-color);
+            will-change: left;
+            z-index: 10;
+        }
+
+        #character-container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        #head {
+            width: 110px;
+            height: 100px;
+            background: radial-gradient(circle at 35% 35%, #ffe0b2, #ffb74d);
+            border-radius: 45%;
+            position: relative;
+            z-index: 13;
+            margin-bottom: -35px;
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.4), inset 0 -5px 10px rgba(0, 0, 0, 0.1);
+            transition: transform 0.12s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .eye {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            background: white;
+            border-radius: 50%;
+            top: 35px;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .eye.left {
+            left: 24px;
+        }
+
+        .eye.right {
+            right: 24px;
+        }
+
+        .eye::after {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #222;
+            border-radius: 50%;
+            top: 50%;
+            transform: translateY(-50%);
+            transition: all 0.4s ease;
+        }
+
+        .eye.left::after {
+            left: 4px;
+        }
+
+        .eye.right::after {
+            right: 4px;
+        }
+
+        /* Cute Cartoonish Pop-out animation (>400) */
+        .pop-out {
+            transform: scale(2.0, 2.2) translateY(-15px) !important;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4), inset 0 2px 5px rgba(255, 255, 255, 0.8) !important;
+            border: 2px solid #555 !important;
+            background: #fff !important;
+            border-radius: 50% 50% 40% 40% !important;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pop-out::after {
+            content: '';
+            position: absolute;
+            width: 10px !important;
+            height: 14px !important;
+            background: #222 !important;
+            border-radius: 50% !important;
+            top: 40% !important;
+            left: 50% !important;
+            transform: translate(-50%, -50%) !important;
+        }
+
+        .mouth {
+            position: absolute;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 24px;
+            height: 8px;
+            border-bottom: 4px solid #444;
+            border-radius: 50%;
+            transition: all 0.1s ease;
+        }
+
+        #belly-container {
+            position: relative;
+            width: 260px;
+            height: 160px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            z-index: 12;
+        }
+
+        #belly {
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 50% 20%, #ffe0b2, #ffb74d);
+            border-radius: 50% 50% 45% 45% / 60% 60% 45% 45%;
+            box-shadow: 0 20px 30px rgba(0, 0, 0, 0.6), inset 0 -15px 25px rgba(0, 0, 0, 0.2), inset 0 5px 10px rgba(255, 255, 255, 0.3);
+            transition: transform 0.12s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-origin: bottom center;
+            position: relative;
+        }
+
+        /* Handprint */
+        #handprint {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            width: 120px;
+            height: 120px;
+            transform: translate(-50%, -50%) rotate(-15deg);
+            opacity: 0;
+            z-index: 3;
+            transition: opacity 0.5s ease-in;
+            pointer-events: none;
+        }
+
+        #handprint.show {
+            opacity: 1;
+        }
+
+        /* 500 Points Muscle Mode */
+        #belly.muscle {
+            width: 115%;
+            height: 115%;
+            border-radius: 15% 15% 25% 25% / 10% 10% 30% 30%;
+            background: radial-gradient(circle at 50% 20%, #ffcc80, #f57c00);
+            box-shadow: 0 30px 50px rgba(0, 0, 0, 0.8), inset 0 -20px 30px rgba(160, 60, 0, 0.4), inset 0 10px 20px rgba(255, 255, 255, 0.4);
+        }
+
+        #belly::before {
+            content: '';
+            position: absolute;
+            top: 15%;
+            left: 20%;
+            right: 20%;
+            bottom: 15%;
+            background:
+                linear-gradient(to right, transparent 48%, rgba(130, 50, 0, 0.3) 50%, transparent 52%),
+                linear-gradient(to bottom, transparent 28%, rgba(130, 50, 0, 0.4) 30%, transparent 32%),
+                linear-gradient(to bottom, transparent 53%, rgba(130, 50, 0, 0.3) 55%, transparent 57%),
+                linear-gradient(to bottom, transparent 78%, rgba(130, 50, 0, 0.3) 80%, transparent 82%);
+            z-index: 2;
+            opacity: 0;
+            transition: opacity 0.5s ease-in;
+            border-radius: 10px;
+        }
+
+        #belly.muscle::before {
+            opacity: 1;
+        }
+
+        .arm.muscle {
+            width: 45px;
+            height: 100px;
+            background: linear-gradient(to bottom, #ffcc80, #f57c00);
+            border-radius: 20px 20px 10px 10px / 30px 30px 10px 10px;
+            box-shadow: inset 0 -5px 15px rgba(130, 50, 0, 0.5), 5px 5px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        #head.muscle {
+            background: radial-gradient(circle at 35% 35%, #ffcc80, #e65100);
+        }
+
+        #head.muscle .mouth {
+            width: 30px;
+            height: 10px;
+            border-bottom: none;
+            border-top: 4px solid #444;
+            border-radius: 5px;
+            bottom: 12px;
+        }
+
+        /* Navel */
+        #navel {
+            position: absolute;
+            top: 65%;
+            left: 50%;
+            width: 18px;
+            height: 12px;
+            background-color: rgba(0, 0, 0, 0.15);
+            border-radius: 50%;
+            transform: translateX(-50%);
+            box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.25), 0 1px 1px rgba(255, 255, 255, 0.4);
+            z-index: 4;
+        }
+
+        /* Shirt (Clothes) */
+        #shirt {
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            background: repeating-linear-gradient(to bottom,
+                    #ffffff,
+                    #ffffff 12px,
+                    #2196f3 12px,
+                    #2196f3 24px);
+            border-radius: 50% 50% 45% 45% / 60% 60% 45% 45%;
+            border-top: 6px solid #ffffff;
+            box-shadow: inset 0 -10px 20px rgba(0, 0, 0, 0.2), 0 5px 15px rgba(0, 0, 0, 0.5);
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease-out;
+            transform-origin: center center;
+            z-index: 5;
+        }
+
+        /* Threshold (>200) Shirt Torn */
+        #shirt.torn {
+            transform: scale(2.2) translateY(-40px) rotate(20deg);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Arms */
+        .arm {
+            width: 24px;
+            height: 85px;
+            background: linear-gradient(to bottom, #ffe0b2, #ffb74d);
+            position: absolute;
+            top: 20px;
+            z-index: 1;
+            /* Behind belly */
+            border-radius: 12px;
+            box-shadow: inset 0 -5px 10px rgba(0, 0, 0, 0.3), 5px 5px 15px rgba(0, 0, 0, 0.4);
+            transition: transform 0.1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .arm.left-arm {
+            left: -15px;
+            transform: rotate(35deg);
+            transform-origin: top center;
+        }
+
+        .arm.right-arm {
+            right: -15px;
+            transform: rotate(-35deg);
+            transform-origin: top center;
+        }
+
+        /* Sleeves */
+        .arm::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 35px;
+            background: repeating-linear-gradient(to bottom,
+                    #ffffff,
+                    #ffffff 10px,
+                    #2196f3 10px,
+                    #2196f3 20px);
+            border-radius: 12px 12px 0 0;
+            transition: opacity 0.3s ease-out;
+        }
+
+        .no-sleeves::before {
+            opacity: 0;
+        }
+
+        /* Legs */
+        .leg {
+            width: 26px;
+            height: 60px;
+            background: linear-gradient(to bottom, #ffb74d, #db8c22);
+            position: absolute;
+            bottom: -40px;
+            z-index: 1;
+            /* Behind belly */
+            border-radius: 12px;
+            box-shadow: inset 0 -5px 10px rgba(0, 0, 0, 0.3), 5px 5px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        .leg.left {
+            left: 70px;
+            transform: rotate(15deg);
+        }
+
+        .leg.right {
+            right: 70px;
+            transform: rotate(-15deg);
+        }
+
+        /* Animation Classes */
+        .squash-belly {
+            transform: scale(1.3, 0.5) translateY(20px) !important;
+        }
+
+        .squash-head {
+            transform: translateY(45px) scale(1.15, 0.8) !important;
+        }
+
+        .screaming-mouth {
+            height: 20px !important;
+            border-radius: 40% !important;
+            border: none !important;
+            background-color: #333;
+            bottom: 12px !important;
+        }
+
+        .squash-arm.left-arm {
+            transform: translateY(10px) rotate(110deg) !important;
+        }
+
+        .squash-arm.right-arm {
+            transform: translateY(10px) rotate(-110deg) !important;
+        }
+
+        .shake {
+            animation: shake 0.3s cubic-bezier(.36, .07, .19, .97) both;
+            color: #f44336;
+        }
+
+        @keyframes shake {
+
+            10%,
+            90% {
+                transform: translate3d(-4px, 0, 0);
+            }
+
+            20%,
+            80% {
+                transform: translate3d(6px, 0, 0);
+            }
+
+            30%,
+            50%,
+            70% {
+                transform: translate3d(-8px, 0, 0);
+            }
+
+            40%,
+            60% {
+                transform: translate3d(8px, 0, 0);
+            }
+        }
+
+        .success-flash {
+            animation: textFlash 0.3s ease-out;
+        }
+
+        @keyframes textFlash {
+            0% {
+                color: #4caf50;
+                transform: scale(1.15);
+            }
+
+            100% {
+                color: var(--text-color);
+                transform: scale(1);
+            }
+        }
+
+        #instruction {
+            position: absolute;
+            bottom: 30px;
+            font-size: 0.9rem;
+            color: #666;
+            letter-spacing: 1px;
+            text-align: center;
+        }
+
+        /* Hit Hand Animation */
+        #hit-hand {
+            position: absolute;
+            top: 73%;
+            left: 50%;
+            width: 150px;
+            height: 150px;
+            pointer-events: none;
+            z-index: 100;
+            opacity: 0;
+            transform: translate(-50%, -150%) scale(1.5) rotate(-20deg);
+            filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.5));
+        }
+
+        .hit-animation {
+            animation: handHit 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes handHit {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -150%) scale(1.5) rotate(-20deg);
+            }
+
+            30% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1) rotate(0deg);
+            }
+
+            70% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1.1) rotate(5deg);
+            }
+
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -40%) scale(1.2) rotate(10deg);
+            }
+        }
+
+        /* Game Over Overlay */
+        #game-over-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        #game-over-overlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        #game-over-overlay h1 {
+            font-size: 5rem;
+            color: #ff5252;
+            margin: 0;
+            text-shadow: 0 0 20px rgba(255, 82, 82, 0.5);
+            letter-spacing: 2px;
+        }
+
+        #game-over-overlay p {
+            font-size: 1.5rem;
+            color: #ddd;
+            margin-top: 20px;
+        }
+
+        #final-score {
+            font-weight: 900;
+            color: white;
+            font-size: 2rem;
+        }
+
+        #game-over-overlay button {
+            margin-top: 40px;
+            padding: 15px 50px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            background: #4caf50;
+            color: white;
+            border: none;
+            border-radius: 40px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(76, 175, 80, 0.4);
+            transition: transform 0.1s, background 0.2s;
+        }
+
+        #game-over-overlay button:hover {
+            background: #45a049;
+            transform: scale(1.05);
+        }
+
+        #game-over-overlay button:active {
+            transform: scale(0.95);
+        }
+
+        /* 600 Points: Burning Aura */
+        #aura {
+            position: absolute;
+            bottom: -20px;
+            left: 50%;
+            width: 350px;
+            height: 350px;
+            background: radial-gradient(circle, rgba(255, 120, 0, 0.9) 0%, rgba(255, 30, 0, 0.6) 40%, rgba(255, 0, 0, 0) 75%);
+            box-shadow: 0 0 50px rgba(255, 100, 0, 0.8), inset 0 0 30px rgba(255, 50, 0, 0.5);
+            transform: translateX(-50%) scale(0);
+            border-radius: 50%;
+            z-index: 0;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.5s ease;
+        }
+
+        #aura.show-aura {
+            transform: translateX(-50%) scale(1);
+            opacity: 1;
+            animation: pulseAura 0.5s infinite alternate;
+        }
+
+        @keyframes pulseAura {
+            0% {
+                transform: translateX(-50%) scale(1);
+                opacity: 0.7;
+            }
+
+            100% {
+                transform: translateX(-50%) scale(1.1);
+                opacity: 1;
+            }
+        }
+
+        /* 800 Points: Super Saiyan Golden Aura (SVG Based) */
+        #aura.ssj-aura {
+            width: 250px;
+            height: 320px;
+            bottom: -20px;
+            background: none;
+            box-shadow: none;
+            border-radius: 0;
+            animation: none;
+        }
+
+        #aura.ssj-aura .ssj-aura-svg {
+            display: block !important;
+            filter: drop-shadow(0 0 15px #ffeb3b);
+        }
+
+        .aura-outer {
+            transform-origin: center bottom;
+            animation: flickerOuter 0.1s infinite alternate;
+        }
+
+        .aura-inner {
+            transform-origin: center bottom;
+            animation: flickerInner 0.1s infinite alternate-reverse;
+        }
+
+        @keyframes flickerOuter {
+            0% {
+                transform: scale(1, 1);
+                opacity: 0.8;
+                fill: rgba(255, 255, 0, 0.5);
+            }
+
+            100% {
+                transform: scale(1.03, 1.08);
+                opacity: 1;
+                fill: rgba(255, 235, 59, 0.8);
+            }
+        }
+
+        @keyframes flickerInner {
+            0% {
+                transform: scale(1, 1);
+                fill: rgba(255, 255, 255, 0.9);
+            }
+
+            100% {
+                transform: scale(0.97, 1.05);
+                fill: rgba(255, 255, 150, 1);
+            }
+        }
+
+        /* 700 Points: Cool Sunglasses */
+        #sunglasses {
+            position: absolute;
+            top: -50px;
+            left: 50%;
+            width: 70px;
+            height: 22px;
+            background: #111;
+            transform: translateX(-50%);
+            border-radius: 4px;
+            z-index: 25;
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #sunglasses::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 10px;
+            height: 5px;
+            background: #ffe0b2;
+        }
+
+        #sunglasses.show-sunglasses {
+            top: 30px;
+            opacity: 1;
+        }
+
+        /* 800 Points: Super Saiyan */
+        #ssj-hair {
+            position: absolute;
+            top: -70px;
+            left: 50%;
+            width: 140px;
+            height: 90px;
+            transform: translateX(-50%) scale(0);
+            z-index: 10;
+            opacity: 0;
+            transition: all 0.5s ease;
+        }
+
+        #ssj-hair.show-ssj {
+            transform: translateX(-50%) scale(1);
+            opacity: 1;
+            animation: shakeHair 0.2s infinite;
+        }
+
+        #ssj-hair::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #ffeb3b;
+            clip-path: polygon(50% 0%, 65% 30%, 85% 10%, 80% 40%, 100% 50%, 85% 70%, 75% 100%, 25% 100%, 15% 70%, 0% 50%, 20% 40%, 15% 10%, 35% 30%);
+            filter: drop-shadow(0 0 10px #ffc107);
+        }
+
+        @keyframes shakeHair {
+            0% {
+                transform: translateX(-50%) scale(1) rotate(-2deg);
+            }
+
+            50% {
+                transform: translateX(-50%) scale(1) rotate(2deg);
+            }
+
+            100% {
+                transform: translateX(-50%) scale(1) rotate(-2deg);
+            }
+        }
+
+        .ssj-skin {
+            background: radial-gradient(circle at 50% 20%, #fff9c4, #fbc02d) !important;
+            box-shadow: 0 0 30px #ffeb3b, inset 0 -15px 25px rgba(200, 150, 0, 0.5) !important;
+        }
+
+        /* 900 Points: Screen Crack */
+        #screen-crack {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 150;
+            opacity: 0;
+            background: radial-gradient(circle at center, transparent 30%, rgba(0, 0, 0, 0.6) 100%);
+            transition: opacity 0.3s ease;
+        }
+
+        #screen-crack.show-crack {
+            opacity: 1;
+        }
+
+        #screen-crack svg path {
+            filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.8));
+        }
+
+        /* 1000 Points: Galaxy Mode */
+        body.galaxy-mode {
+            background: radial-gradient(circle at center, #1a0033 0%, #000 100%);
+            animation: starsBlink 2s infinite alternate;
+        }
+
+        @keyframes starsBlink {
+            0% {
+                background: radial-gradient(circle at center, #1a0033 0%, #000 100%);
+            }
+
+            100% {
+                background: radial-gradient(circle at center, #3a0066 0%, #000 100%);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="mode-selector">
+        <label>
+            <input type="checkbox" id="easy-mode-toggle">
+            좆밥 모드
+        </label>
+        <label style="margin-top: 8px;">
+            <input type="checkbox" id="test-mode-toggle">
+            테스트 모드 (+100점)
+        </label>
+    </div>
+
+    <div id="lives-container">
+        LIVES: <span id="lives-count">5</span>
+    </div>
+
+    <div id="score-container">
+        <div id="score-board">0</div>
+        <div id="score-label">Score</div>
+    </div>
+
+    <div id="timing-container">
+        <div id="target-area"></div>
+        <div id="cursor"></div>
+    </div>
+
+    <div id="screen-crack">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="width:100%; height:100%; display:block;">
+            <!-- Top Left Edge: Jagged broken glass -->
+            <path stroke="rgba(255,255,255,0.8)" stroke-width="0.3" fill="none" stroke-linejoin="bevel"
+                d="M0,0 L8,15 L6,22 L18,28 M8,15 L20,8 L25,4 M18,28 L35,32 L40,25 M4,35 L12,42" />
+
+            <!-- Top Right Edge -->
+            <path stroke="rgba(255,255,255,0.8)" stroke-width="0.3" fill="none" stroke-linejoin="bevel"
+                d="M100,0 L85,12 L88,25 L70,30 L65,20 M85,12 L75,5 M70,30 L60,45 M95,40 L80,48" />
+
+            <!-- Bottom Left Edge -->
+            <path stroke="rgba(255,255,255,0.8)" stroke-width="0.3" fill="none" stroke-linejoin="bevel"
+                d="M0,100 L12,85 L18,88 L35,70 L25,60 M12,85 L5,70 M35,70 L45,75 M10,55 L22,48" />
+
+            <!-- Bottom Right Edge -->
+            <path stroke="rgba(255,255,255,0.8)" stroke-width="0.3" fill="none" stroke-linejoin="bevel"
+                d="M100,100 L88,90 L92,80 L75,70 M88,90 L75,98 M75,70 L80,55 M95,65 L85,55" />
+        </svg>
+    </div>
+
+    <div id="character-container">
+        <div id="aura">
+            <svg class="ssj-aura-svg" viewBox="0 0 100 150" preserveAspectRatio="none"
+                style="width:100%; height:100%; display:none;">
+                <path class="aura-outer" fill="rgba(255,255,0,0.5)" stroke="#ffeb3b" stroke-width="0.5"
+                    d="M50,5 L55,20 L65,10 L65,25 L78,18 L75,35 L90,30 L85,45 L95,45 L88,60 L98,65 L88,80 L95,90 L85,100 L90,115 L80,120 L85,135 L70,130 L70,145 L50,140 L30,145 L30,130 L15,135 L20,120 L10,115 L15,100 L5,90 L12,80 L2,65 L12,60 L5,45 L15,45 L10,30 L25,35 L22,18 L35,25 L35,10 L45,20 Z" />
+                <path class="aura-inner" fill="rgba(255,255,200,0.9)"
+                    d="M50,15 L53,25 L60,18 L60,30 L70,25 L68,38 L80,35 L75,48 L83,50 L78,60 L85,65 L78,75 L83,85 L75,92 L78,105 L70,110 L75,125 L60,120 L65,135 L50,130 L35,135 L40,120 L25,125 L30,110 L22,105 L25,92 L17,85 L22,75 L15,65 L22,60 L17,50 L25,48 L20,35 L32,38 L30,25 L40,30 L40,18 L47,25 Z" />
+            </svg>
+        </div>
+        <div id="head">
+            <div id="ssj-hair"></div>
+            <div id="sunglasses"></div>
+            <div class="eye left" id="eye-left"></div>
+            <div class="eye right" id="eye-right"></div>
+            <div class="mouth"></div>
+        </div>
+        <div id="belly-container">
+            <div class="arm left-arm"></div>
+            <div class="arm right-arm"></div>
+            <div id="belly">
+                <svg id="handprint" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <path fill="rgba(255, 0, 0, 0.45)"
+                        d="M50,90 C40,90 30,85 25,75 L20,50 C18,40 25,35 30,40 L35,55 L35,20 C35,10 45,10 45,20 L45,50 L48,10 C48,0 58,0 58,10 L58,50 L65,15 C65,5 75,5 75,15 L70,55 L78,35 C82,25 90,30 85,40 L65,80 C60,88 55,90 50,90 Z" />
+                </svg>
+                <div id="navel"></div>
+                <div id="shirt"></div>
+            </div>
+        </div>
+        <div class="leg left"></div>
+        <div class="leg right"></div>
+    </div>
+
+    <div id="instruction">SPACE / CLICK / TOUCH TO POUND</div>
+
+    <!-- Hitting Hand SVG -->
+    <div id="hit-hand">
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#2196f3" stroke="#1976d2" stroke-width="2"
+                d="M50,90 C40,90 30,85 25,75 L20,50 C18,40 25,35 30,40 L35,55 L35,20 C35,10 45,10 45,20 L45,50 L48,10 C48,0 58,0 58,10 L58,50 L65,15 C65,5 75,5 75,15 L70,55 L78,35 C82,25 90,30 85,40 L65,80 C60,88 55,90 50,90 Z" />
+        </svg>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="game-over-overlay">
+        <h1>GAME OVER</h1>
+        <p>Final Score: <span id="final-score">0</span></p>
+        <button onclick="resetGame()">Try Again</button>
+    </div>
+
+    <script>
+        const cursor = document.getElementById('cursor');
+        const targetArea = document.getElementById('target-area');
+        const scoreBoard = document.getElementById('score-board');
+
+        const belly = document.getElementById('belly');
+        const head = document.getElementById('head');
+        const mouth = document.querySelector('.mouth');
+        const shirt = document.getElementById('shirt');
+        const handprint = document.getElementById('handprint');
+        const armLeft = document.querySelector('.left-arm');
+        const armRight = document.querySelector('.right-arm');
+        const eyeLeft = document.getElementById('eye-left');
+        const eyeRight = document.getElementById('eye-right');
+        const hitHand = document.getElementById('hit-hand');
+
+        const aura = document.getElementById('aura');
+        const sunglasses = document.getElementById('sunglasses');
+        const ssjHair = document.getElementById('ssj-hair');
+        const screenCrack = document.getElementById('screen-crack');
+
+        const livesCountUI = document.getElementById('lives-count');
+        const gameOverOverlay = document.getElementById('game-over-overlay');
+        const finalScoreText = document.getElementById('final-score');
+        const easyModeToggle = document.getElementById('easy-mode-toggle');
+        const testModeToggle = document.getElementById('test-mode-toggle');
+
+        let score = 0;
+        let lives = 5;
+        let isGameOver = false;
+        let isEasyMode = false;
+        let isTestMode = false;
+
+        easyModeToggle.addEventListener('change', (e) => {
+            isEasyMode = e.target.checked;
+            resetGame(); // reset to immediately apply mode
+        });
+
+        testModeToggle.addEventListener('change', (e) => {
+            isTestMode = e.target.checked;
+        });
+
+        let position = 0;
+        let direction = 1;
+        const BASE_SPEED = 65;
+        let speed = BASE_SPEED;
+        let lastTime = 0;
+        let canInput = true;
+        let animationRequestId;
+
+        // Target Area Config
+        const TARGET_WIDTH = 20;
+        let targetPosition = 40;
+        let targetSpeed = 20;
+        let targetDirection = 1;
+
+        function updateGameLoop(time) {
+            if (isGameOver) return;
+
+            if (!lastTime) lastTime = time;
+            const delta = (time - lastTime) / 1000;
+            lastTime = time;
+
+            // Cursor movement
+            position += direction * speed * delta;
+            if (position >= 100) { position = 100; direction = -1; canInput = true; }
+            else if (position <= 0) { position = 0; direction = 1; canInput = true; }
+            cursor.style.left = position + '%';
+
+            // Target movement
+            if (!isEasyMode && !isTestMode) {
+                targetPosition += targetDirection * targetSpeed * delta;
+                if (Math.random() < 0.015) {
+                    targetDirection *= -1;
+                    targetSpeed = 15 + Math.random() * 30;
+                }
+                if (targetPosition <= 0) { targetPosition = 0; targetDirection = 1; }
+                else if (targetPosition >= 100 - TARGET_WIDTH) { targetPosition = 100 - TARGET_WIDTH; targetDirection = -1; }
+            } else {
+                targetPosition = 40; // Static target for easy mode
+            }
+            targetArea.style.left = targetPosition + '%';
+
+            animationRequestId = requestAnimationFrame(updateGameLoop);
+        }
+
+        animationRequestId = requestAnimationFrame(updateGameLoop);
+
+        function handleInput(e) {
+            if (isGameOver) return;
+
+            if (e.type === 'keydown') {
+                if (e.code !== 'Space') return;
+                e.preventDefault();
+            }
+
+            if (!canInput) return;
+            canInput = false;
+
+            if (position >= targetPosition && position <= (targetPosition + TARGET_WIDTH)) {
+                handleSuccess();
+            } else {
+                handleFailure();
+            }
+
+            scoreBoard.textContent = score;
+        }
+
+        function handleSuccess() {
+            if (isTestMode) {
+                score += 100;
+            } else {
+                score += 10;
+            }
+            speed *= 1.1;
+
+            // Core animations
+            belly.classList.add('squash-belly');
+            head.classList.add('squash-head');
+            mouth.classList.add('screaming-mouth');
+            armLeft.classList.add('squash-arm');
+            armRight.classList.add('squash-arm');
+
+            // Hit hand animation
+            hitHand.classList.remove('hit-animation');
+            void hitHand.offsetWidth; // trigger reflow
+            hitHand.classList.add('hit-animation');
+
+            // Score animation
+            scoreBoard.classList.remove('shake', 'success-flash');
+            void scoreBoard.offsetWidth;
+            scoreBoard.classList.add('success-flash');
+
+            // Threshold checks
+            if (score >= 200) {
+                shirt.classList.add('torn');
+                armLeft.classList.add('no-sleeves');
+                armRight.classList.add('no-sleeves');
+            }
+            if (score >= 300) {
+                handprint.classList.add('show');
+            }
+            if (score >= 400 && score < 700) {
+                eyeLeft.classList.add('pop-out');
+                eyeRight.classList.add('pop-out');
+            } else if (score >= 700) {
+                eyeLeft.classList.remove('pop-out');
+                eyeRight.classList.remove('pop-out');
+            }
+            if (score >= 500) {
+                belly.classList.add('muscle');
+                head.classList.add('muscle');
+                armLeft.classList.add('muscle');
+                armRight.classList.add('muscle');
+            }
+            if (score >= 600) {
+                aura.classList.add('show-aura');
+            }
+            if (score >= 700) {
+                sunglasses.classList.add('show-sunglasses');
+            }
+            if (score >= 800) {
+                belly.classList.add('ssj-skin');
+                head.classList.add('ssj-skin');
+                armLeft.classList.add('ssj-skin');
+                armRight.classList.add('ssj-skin');
+                ssjHair.classList.add('show-ssj');
+                aura.classList.add('ssj-aura');
+            }
+            if (score >= 900) {
+                screenCrack.classList.add('show-crack');
+            }
+            if (score >= 1000) {
+                document.body.classList.add('galaxy-mode');
+            }
+
+            // Restore squash animations
+            setTimeout(() => {
+                if (isGameOver) return;
+                belly.classList.remove('squash-belly');
+                head.classList.remove('squash-head');
+                mouth.classList.remove('screaming-mouth');
+                armLeft.classList.remove('squash-arm');
+                armRight.classList.remove('squash-arm');
+            }, 180);
+        }
+
+        function handleFailure() {
+            score = Math.max(0, score - 5);
+            speed = BASE_SPEED;
+
+            lives--;
+            livesCountUI.textContent = lives;
+
+            scoreBoard.classList.remove('shake', 'success-flash');
+            void scoreBoard.offsetWidth;
+            scoreBoard.classList.add('shake');
+
+            // If score drops below thresholds, revert states
+            if (score < 200) {
+                shirt.classList.remove('torn');
+                armLeft.classList.remove('no-sleeves');
+                armRight.classList.remove('no-sleeves');
+            }
+            if (score < 300) {
+                handprint.classList.remove('show');
+            }
+            if (score < 400) {
+                eyeLeft.classList.remove('pop-out');
+                eyeRight.classList.remove('pop-out');
+            } else if (score >= 400 && score < 700) {
+                eyeLeft.classList.add('pop-out');
+                eyeRight.classList.add('pop-out');
+            }
+            if (score < 500) {
+                belly.classList.remove('muscle');
+                head.classList.remove('muscle');
+                armLeft.classList.remove('muscle');
+                armRight.classList.remove('muscle');
+            }
+            if (score < 600) aura.classList.remove('show-aura');
+            if (score < 700) sunglasses.classList.remove('show-sunglasses');
+            if (score < 800) {
+                belly.classList.remove('ssj-skin');
+                head.classList.remove('ssj-skin');
+                armLeft.classList.remove('ssj-skin');
+                armRight.classList.remove('ssj-skin');
+                ssjHair.classList.remove('show-ssj');
+                aura.classList.remove('ssj-aura');
+            }
+            if (score < 900) screenCrack.classList.remove('show-crack');
+            if (score < 1000) document.body.classList.remove('galaxy-mode');
+
+            if (lives <= 0) triggerGameOver();
+        }
+
+        function triggerGameOver() {
+            isGameOver = true;
+            cancelAnimationFrame(animationRequestId);
+
+            finalScoreText.textContent = score;
+            gameOverOverlay.classList.add('show');
+        }
+
+        function resetGame() {
+            score = 0;
+            lives = 5;
+            speed = BASE_SPEED;
+            position = 0;
+            direction = 1;
+            targetPosition = 40;
+            targetSpeed = 20;
+            isGameOver = false;
+            canInput = true;
+
+            scoreBoard.textContent = score;
+            livesCountUI.textContent = lives;
+            gameOverOverlay.classList.remove('show');
+
+            belly.classList.remove('squash-belly');
+            head.classList.remove('squash-head');
+            mouth.classList.remove('screaming-mouth');
+            armLeft.classList.remove('squash-arm');
+            armRight.classList.remove('squash-arm');
+            hitHand.classList.remove('hit-animation');
+            scoreBoard.classList.remove('shake', 'success-flash');
+
+            // Threshold reset
+            shirt.classList.remove('torn');
+            armLeft.classList.remove('no-sleeves');
+            armRight.classList.remove('no-sleeves');
+            handprint.classList.remove('show');
+            eyeLeft.classList.remove('pop-out');
+            eyeRight.classList.remove('pop-out');
+            belly.classList.remove('muscle');
+            head.classList.remove('muscle');
+            armLeft.classList.remove('muscle');
+            armRight.classList.remove('muscle');
+
+            aura.classList.remove('show-aura');
+            sunglasses.classList.remove('show-sunglasses');
+            belly.classList.remove('ssj-skin');
+            head.classList.remove('ssj-skin');
+            armLeft.classList.remove('ssj-skin');
+            armRight.classList.remove('ssj-skin');
+            ssjHair.classList.remove('show-ssj');
+            aura.classList.remove('ssj-aura');
+            screenCrack.classList.remove('show-crack');
+            document.body.classList.remove('galaxy-mode');
+
+            lastTime = 0;
+            cancelAnimationFrame(animationRequestId);
+            animationRequestId = requestAnimationFrame(updateGameLoop);
+        }
+
+        window.addEventListener('keydown', handleInput);
+        window.addEventListener('pointerdown', function (e) {
+            if (e.target.tagName !== 'BUTTON') {
+                e.preventDefault();
+                handleInput(e);
+            }
+        }, { passive: false });
+    </script>
+</body>
+
+</html>
